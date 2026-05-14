@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Przeglądarka grafik</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --panel: rgba(255,255,255,.86);
+      --text: #111827;
+      --muted: #6b7280;
+      --line: rgba(17,24,39,.1);
+      --shadow: 0 18px 50px rgba(15, 23, 42, .12);
+      --radius: 22px;
+      --accent: #102D69;
+      --accent-2: #0F4496;
+      --chip: rgba(16,45,105,.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(15,68,150,.13), transparent 34%),
+        radial-gradient(circle at 90% 10%, rgba(0,148,137,.10), transparent 34%),
+        linear-gradient(180deg, #f8fafc 0%, var(--bg) 100%);
+    }
+
+    button, input, select { font: inherit; }
+
+    .app {
+      width: min(1580px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 24px 0 42px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 14px 0 16px;
+      backdrop-filter: blur(18px);
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(240px, 1fr) 230px 190px auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: 0 8px 30px rgba(15,23,42,.08);
+    }
+
+    .searchWrap { position: relative; }
+
+    .searchIcon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      opacity: .48;
+      pointer-events: none;
+    }
+
+    input[type="search"], select {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid rgba(17,24,39,.12);
+      border-radius: 16px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+    }
+
+    input[type="search"] { padding: 0 14px 0 42px; }
+    select { padding: 0 40px 0 14px; cursor: pointer; }
+
+    input[type="search"]:focus, select:focus {
+      border-color: rgba(15,68,150,.46);
+      box-shadow: 0 0 0 4px rgba(15,68,150,.12);
+    }
+
+    .button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 16px;
+      padding: 0 16px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(15,68,150,.20);
+      transition: transform .16s ease, box-shadow .16s ease, opacity .16s ease;
+      white-space: nowrap;
+    }
+
+    .button:hover { transform: translateY(-1px); box-shadow: 0 14px 28px rgba(15,68,150,.24); }
+    .button:active { transform: translateY(0); }
+    .button.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid rgba(17,24,39,.12);
+      box-shadow: none;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 4px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .meta strong { color: var(--text); font-weight: 700; }
+
+    .sourceStatus {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 14px;
+      padding-top: 10px;
+    }
+
+    .card {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      padding: 0;
+      border: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #e5e7eb;
+      box-shadow: 0 10px 24px rgba(15,23,42,.10);
+      cursor: pointer;
+      transform: translateZ(0);
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 18px 42px rgba(15,23,42,.16);
+      filter: saturate(1.02);
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      background: #f1f5f9;
+    }
+
+    .badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 2;
+      padding: 5px 8px 6px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+      background: rgba(15,23,42,.72);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 20px rgba(0,0,0,.18);
+    }
+
+    .empty, .loadBox {
+      margin: 44px auto 0;
+      width: min(660px, 100%);
+      border: 1px dashed rgba(17,24,39,.18);
+      border-radius: 26px;
+      padding: 28px;
+      text-align: center;
+      background: rgba(255,255,255,.72);
+      color: var(--muted);
+    }
+
+    .empty strong, .loadBox strong { color: var(--text); display: block; margin-bottom: 8px; }
+    .loadBox .button { margin-top: 16px; }
+    .hidden { display: none !important; }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      z-index: 100;
+    }
+
+    .modal.open { display: block; }
+
+    .modalBackdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15,23,42,.64);
+      backdrop-filter: blur(10px);
+    }
+
+    .modalPanel {
+      position: relative;
+      width: min(1180px, calc(100% - 28px));
+      max-height: calc(100vh - 28px);
+      margin: 14px auto;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border-radius: 28px;
+      background: #fff;
+      box-shadow: 0 30px 90px rgba(0,0,0,.34);
+    }
+
+    .modalHead {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .modalTitle {
+      margin: 0;
+      font-size: clamp(18px, 2vw, 26px);
+      line-height: 1.1;
+      letter-spacing: -.02em;
+    }
+
+    .modalSub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .modalActions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .iconButton {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      border: 1px solid rgba(17,24,39,.12);
+      background: #fff;
+      cursor: pointer;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .modalBody {
+      overflow: auto;
+      padding: 18px;
+      background: #f8fafc;
+    }
+
+    .assetGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .asset {
+      overflow: hidden;
+      border: 1px solid rgba(17,24,39,.10);
+      border-radius: 22px;
+      background: #fff;
+      box-shadow: 0 12px 32px rgba(15,23,42,.08);
+    }
+
+    .assetPreview {
+      display: grid;
+      place-items: center;
+      min-height: 260px;
+      padding: 12px;
+      background:
+        linear-gradient(45deg, rgba(15,23,42,.04) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(15,23,42,.04) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(15,23,42,.04) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(15,23,42,.04) 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    }
+
+    .asset img {
+      max-width: 100%;
+      max-height: min(62vh, 620px);
+      object-fit: contain;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 10px 24px rgba(15,23,42,.10);
+    }
+
+    .assetFoot {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .assetName {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .formatPill {
+      display: inline-flex;
+      margin-bottom: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--chip);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .03em;
+    }
+
+    .downloadLink {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(17,24,39,.12);
+      color: var(--text);
+      background: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      z-index: 120;
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      padding: 12px 15px;
+      border-radius: 16px;
+      color: #fff;
+      background: rgba(15,23,42,.88);
+      box-shadow: 0 18px 42px rgba(0,0,0,.22);
+      transition: transform .2s ease, opacity .2s ease;
+      font-size: 13px;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .searchWrap { grid-column: 1 / -1; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+    }
+
+    @media (max-width: 560px) {
+      .app { width: min(100% - 20px, 1580px); padding-top: 10px; }
+      .toolbar { grid-template-columns: 1fr; border-radius: 20px; }
+      .meta { align-items: flex-start; flex-direction: column; }
+      .sourceStatus { text-align: left; white-space: normal; }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .modalPanel { width: calc(100% - 12px); max-height: calc(100vh - 12px); margin: 6px auto; border-radius: 22px; }
+      .modalHead { grid-template-columns: 1fr; }
+      .modalActions { justify-content: stretch; }
+      .modalActions .button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <section class="toolbar" aria-label="Filtry">
+        <div class="searchWrap">
+          <svg class="searchIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 18a7.5 7.5 0 1 1 5.3-2.2l4.2 4.2-1.4 1.4-4.2-4.2A7.47 7.47 0 0 1 10.5 18Zm0-2a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z" fill="currentColor"/></svg>
+          <input id="searchInput" type="search" placeholder="Szukaj po nazwie kierunku…" list="courseSuggestions" autocomplete="off" />
+          <datalist id="courseSuggestions"></datalist>
+        </div>
+
+        <select id="categorySelect" aria-label="Typ kierunku">
+          <option value="all">Wszystkie typy</option>
+          <option value="PKU_ONLINE">PKU - online</option>
+          <option value="PKU_STAC">PKU - stacjonarne</option>
+          <option value="KKZ">KKZ - kursy zawodowe</option>
+          <option value="SM">SM - kierunki medyczne</option>
+          <option value="SP">SP - kierunki policealne</option>
+        </select>
+
+        <select id="setSelect" aria-label="Set">
+          <option value="all">Wszystkie sety</option>
+          <option value="set1">Set 1</option>
+          <option value="set2">Set 2</option>
+        </select>
+
+        <button id="loadButton" class="button secondary" type="button">Wczytaj listę</button>
+        <input id="fileInput" class="hidden" type="file" accept=".txt,text/plain" />
+      </section>
+      <div class="meta">
+        <div id="counter">Ładowanie listy…</div>
+        <div id="sourceStatus" class="sourceStatus">Źródło: lista.txt</div>
+      </div>
+    </div>
+
+    <section id="loadBox" class="loadBox hidden">
+      <strong>Nie udało się automatycznie wczytać lista.txt</strong>
+      Uruchom plik przez lokalny serwer albo wskaż listę ręcznie. HTML lubi wolność, ale przeglądarka lubi regulaminy.
+      <br />
+      <button id="loadButtonBox" class="button" type="button">Wskaż lista.txt</button>
+    </section>
+
+    <section id="grid" class="grid" aria-label="Kafelki grafik"></section>
+    <section id="empty" class="empty hidden">
+      <strong>Brak wyników</strong>
+      Zmień filtr typu, setu albo wpisaną frazę.
+    </section>
+  </main>
+
+  <section id="modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="modalTitle">
+    <div class="modalBackdrop" data-close="true"></div>
+    <div class="modalPanel">
+      <header class="modalHead">
+        <div>
+          <h2 id="modalTitle" class="modalTitle"></h2>
+          <div id="modalSub" class="modalSub"></div>
+        </div>
+        <div class="modalActions">
+          <button id="downloadSetButton" class="button" type="button">Pobierz zestaw</button>
+          <button id="closeModal" class="iconButton" type="button" aria-label="Zamknij">×</button>
+        </div>
+      </header>
+      <div id="modalBody" class="modalBody"></div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const CATEGORY_LABELS = {
+        PKU_ONLINE: 'PKU - online',
+        PKU_STAC: 'PKU - stacjonarne',
+        KKZ: 'KKZ - kursy zawodowe',
+        SM: 'SM - kierunki medyczne',
+        SP: 'SP - kierunki policealne',
+        INNE: 'Inne'
+      };
+
+      const CATEGORY_ORDER = ['PKU_ONLINE', 'PKU_STAC', 'KKZ', 'SM', 'SP', 'INNE'];
+      const FORMAT_ORDER = { KWADRAT: 1, POST: 2, STORIES: 3 };
+
+      const state = {
+        rawNames: [],
+        items: [],
+        cards: [],
+        currentModalFiles: []
+      };
+
+      const els = {
+        grid: document.getElementById('grid'),
+        empty: document.getElementById('empty'),
+        counter: document.getElementById('counter'),
+        sourceStatus: document.getElementById('sourceStatus'),
+        searchInput: document.getElementById('searchInput'),
+        categorySelect: document.getElementById('categorySelect'),
+        setSelect: document.getElementById('setSelect'),
+        loadButton: document.getElementById('loadButton'),
+        loadButtonBox: document.getElementById('loadButtonBox'),
+        fileInput: document.getElementById('fileInput'),
+        loadBox: document.getElementById('loadBox'),
+        suggestions: document.getElementById('courseSuggestions'),
+        modal: document.getElementById('modal'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalSub: document.getElementById('modalSub'),
+        modalBody: document.getElementById('modalBody'),
+        closeModal: document.getElementById('closeModal'),
+        downloadSetButton: document.getElementById('downloadSetButton'),
+        toast: document.getElementById('toast')
+      };
+
+      function normalizeSpaces(value) {
+        return String(value || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function normalizeSearch(value) {
+        return normalizeSpaces(value)
+          .toLocaleLowerCase('pl-PL')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      }
+
+      function detectCategory(fileName) {
+        const upper = fileName.toUpperCase();
+        const lower = fileName.toLowerCase();
+
+        if (upper.startsWith('KKZ_')) return 'KKZ';
+        if (upper.startsWith('SM_')) return 'SM';
+        if (upper.startsWith('SP_')) return 'SP';
+        if (upper.startsWith('PKU_')) return lower.includes('_online_') ? 'PKU_ONLINE' : 'PKU_STAC';
+
+        // Wsteczna zgodność ze starszymi listami bez prefiksu PKU.
+        if (lower.includes('_online_')) return 'PKU_ONLINE';
+        return 'INNE';
+      }
+
+      function parseFileName(rawName) {
+        const fileName = normalizeSpaces(String(rawName || '').replace(/^['\"]|['\"]$/g, ''));
+        if (!/\.png$/i.test(fileName)) return null;
+
+        const formatMatch = fileName.match(/_(KWADRAT|POST|STORIES)(?:-\d+)?\.png$/i);
+        const setMatch = fileName.match(/_set([12])(?=_)/i);
+        if (!formatMatch || !setMatch) return null;
+
+        const format = formatMatch[1].toUpperCase();
+        const set = `set${setMatch[1]}`;
+        const category = detectCategory(fileName);
+        const variantMatch = fileName.match(/_(KWADRAT|POST|STORIES)-(\d+)\.png$/i);
+        const variant = variantMatch ? Number(variantMatch[2]) : 0;
+
+        let title = fileName
+          .replace(/\.png$/i, '')
+          .replace(/_(KWADRAT|POST|STORIES)(?:-\d+)?$/i, '')
+          .replace(/_set[12](?=_|$)/i, '')
+          .replace(/^(PKU|KKZ|SM|SP)_/i, '')
+          .replace(/_(ONLINE|PKU|KKZ|SM|SP)(?=_|$)/gi, '')
+          .replace(/_/g, ' ');
+
+        title = normalizeSpaces(title);
+        const titleKey = normalizeSearch(title);
+        if (!titleKey) return null;
+
+        return {
+          fileName,
+          format,
+          set,
+          category,
+          title,
+          titleKey,
+          variant,
+          url: makeUrl(fileName)
+        };
+      }
+
+      function makeUrl(fileName) {
+        return String(fileName).split('/').map(part => encodeURIComponent(part)).join('/');
+      }
+
+      function decodeArrayBuffer(buffer) {
+        const bytes = new Uint8Array(buffer);
+        if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+          return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+        }
+        if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+          return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+        }
+        if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+          return new TextDecoder('utf-8').decode(bytes.subarray(3));
+        }
+
+        const utf8Text = new TextDecoder('utf-8').decode(bytes);
+        const nullCount = (utf8Text.match(/\u0000/g) || []).length;
+        if (nullCount > Math.max(8, utf8Text.length * 0.05)) {
+          return new TextDecoder('utf-16le').decode(bytes);
+        }
+        return utf8Text;
+      }
+
+      function parseTextList(text) {
+        return String(text || '')
+          .split(/\r?\n/)
+          .map(line => normalizeSpaces(line))
+          .filter(Boolean);
+      }
+
+      async function loadListFromFetch() {
+        // GitHub Pages: plik lista.txt musi leżeć w tym samym katalogu co index.html.
+        const response = await fetch(`lista.txt?v=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const buffer = await response.arrayBuffer();
+        return parseTextList(decodeArrayBuffer(buffer));
+      }
+
+      async function loadListFromFile(file) {
+        const buffer = await file.arrayBuffer();
+        return parseTextList(decodeArrayBuffer(buffer));
+      }
+
+      function setData(names, sourceLabel) {
+        state.rawNames = names;
+        state.items = names.map(parseFileName).filter(Boolean);
+        state.cards = buildCards(state.items);
+
+        updateCategoryOptionCounts();
+        updateSuggestions();
+        els.sourceStatus.textContent = sourceLabel;
+        els.loadBox.classList.add('hidden');
+        render();
+      }
+
+      function buildCards(items) {
+        const map = new Map();
+
+        for (const item of items) {
+          if (item.format !== 'KWADRAT') continue;
+          const key = `${item.category}||${item.titleKey}||${item.set}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              key,
+              category: item.category,
+              title: item.title,
+              titleKey: item.titleKey,
+              set: item.set,
+              preview: item,
+              files: []
+            });
+          }
+
+          const card = map.get(key);
+          if (item.title.length < card.title.length) card.title = item.title;
+          if (card.preview.variant !== 0 && item.variant === 0) card.preview = item;
+        }
+
+        const cards = [...map.values()];
+        for (const card of cards) {
+          card.files = items
+            .filter(item => item.category === card.category && item.titleKey === card.titleKey && item.set === card.set)
+            .sort(sortAssets);
+        }
+
+        return cards.sort((a, b) => {
+          const cat = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
+          if (cat !== 0) return cat;
+          const title = a.title.localeCompare(b.title, 'pl', { sensitivity: 'base' });
+          if (title !== 0) return title;
+          return a.set.localeCompare(b.set, 'pl');
+        });
+      }
+
+      function sortAssets(a, b) {
+        const format = (FORMAT_ORDER[a.format] || 99) - (FORMAT_ORDER[b.format] || 99);
+        if (format !== 0) return format;
+        if (a.variant !== b.variant) return a.variant - b.variant;
+        return a.fileName.localeCompare(b.fileName, 'pl', { sensitivity: 'base' });
+      }
+
+      function updateCategoryOptionCounts() {
+        const counts = Object.fromEntries(CATEGORY_ORDER.map(key => [key, 0]));
+        const seen = new Set();
+
+        for (const card of state.cards) {
+          const key = `${card.category}||${card.titleKey}||${card.set}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          counts[card.category] = (counts[card.category] || 0) + 1;
+        }
+
+        for (const option of els.categorySelect.options) {
+          const value = option.value;
+          if (value === 'all') {
+            option.textContent = `Wszystkie typy (${state.cards.length})`;
+          } else if (CATEGORY_LABELS[value]) {
+            option.textContent = `${CATEGORY_LABELS[value]} (${counts[value] || 0})`;
+            option.hidden = value === 'INNE' ? (counts[value] || 0) === 0 : false;
+          }
+        }
+      }
+
+      function updateSuggestions() {
+        const titles = [...new Map(state.cards.map(card => [card.titleKey, card.title])).values()]
+          .sort((a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' }));
+
+        els.suggestions.replaceChildren(...titles.map(title => {
+          const option = document.createElement('option');
+          option.value = title;
+          return option;
+        }));
+      }
+
+      function getFilteredCards() {
+        const query = normalizeSearch(els.searchInput.value);
+        const category = els.categorySelect.value;
+        const set = els.setSelect.value;
+
+        return state.cards.filter(card => {
+          if (category !== 'all' && card.category !== category) return false;
+          if (set !== 'all' && card.set !== set) return false;
+          if (query && !normalizeSearch(card.title).includes(query)) return false;
+          return true;
+        });
+      }
+
+      function render() {
+        const cards = getFilteredCards();
+        els.grid.replaceChildren(...cards.map(createCardElement));
+        els.empty.classList.toggle('hidden', cards.length !== 0 || state.items.length === 0);
+
+        const allCourses = new Set(state.cards.map(card => `${card.category}||${card.titleKey}`)).size;
+        const visibleCourses = new Set(cards.map(card => `${card.category}||${card.titleKey}`)).size;
+        els.counter.innerHTML = `<strong>${cards.length}</strong> kafelków / <strong>${visibleCourses}</strong> kierunków — w bazie: ${allCourses} kierunków, ${state.items.length} plików`;
+      }
+
+      function createCardElement(card) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'card';
+        button.title = `${card.title} — ${CATEGORY_LABELS[card.category] || card.category} — ${card.set}`;
+        button.setAttribute('aria-label', button.title);
+
+        const img = document.createElement('img');
+        img.src = card.preview.url;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.onerror = () => {
+          img.remove();
+          button.style.background = 'repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 12px, #e5e7eb 12px, #e5e7eb 24px)';
+        };
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = card.set;
+
+        button.append(img, badge);
+        button.addEventListener('click', () => openModal(card));
+        return button;
+      }
+
+      function openModal(card) {
+        state.currentModalFiles = [...card.files];
+        els.modalTitle.textContent = card.title;
+        els.modalSub.textContent = `${CATEGORY_LABELS[card.category] || card.category} · ${card.set} · ${card.files.length} plików`;
+
+        const assetGrid = document.createElement('div');
+        assetGrid.className = 'assetGrid';
+        assetGrid.append(...card.files.map(createAssetElement));
+        els.modalBody.replaceChildren(assetGrid);
+
+        els.modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function createAssetElement(item) {
+        const wrap = document.createElement('article');
+        wrap.className = 'asset';
+
+        const preview = document.createElement('div');
+        preview.className = 'assetPreview';
+
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.fileName;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        preview.append(img);
+
+        const foot = document.createElement('div');
+        foot.className = 'assetFoot';
+
+        const name = document.createElement('div');
+        name.className = 'assetName';
+
+        const pill = document.createElement('span');
+        pill.className = 'formatPill';
+        pill.textContent = item.format + (item.variant ? `-${item.variant}` : '');
+
+        const fileText = document.createElement('div');
+        fileText.textContent = item.fileName;
+        name.append(pill, fileText);
+
+        const link = document.createElement('a');
+        link.className = 'downloadLink';
+        link.href = item.url;
+        link.download = item.fileName;
+        link.textContent = 'Pobierz';
+
+        foot.append(name, link);
+        wrap.append(preview, foot);
+        return wrap;
+      }
+
+      function closeModal() {
+        els.modal.classList.remove('open');
+        els.modalBody.replaceChildren();
+        state.currentModalFiles = [];
+        document.body.style.overflow = '';
+      }
+
+      function triggerDownload(item, index = 0) {
+        window.setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = item.url;
+          a.download = item.fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, index * 170);
+      }
+
+      function downloadCurrentSet() {
+        if (!state.currentModalFiles.length) return;
+        state.currentModalFiles.forEach(triggerDownload);
+        showToast(`Uruchomiono pobieranie: ${state.currentModalFiles.length} plików`);
+      }
+
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add('show');
+        window.clearTimeout(showToast.timer);
+        showToast.timer = window.setTimeout(() => els.toast.classList.remove('show'), 2400);
+      }
+
+      function openFileDialog() {
+        els.fileInput.value = '';
+        els.fileInput.click();
+      }
+
+      async function init() {
+        els.searchInput.addEventListener('input', render);
+        els.categorySelect.addEventListener('change', render);
+        els.setSelect.addEventListener('change', render);
+        els.loadButton.addEventListener('click', openFileDialog);
+        els.loadButtonBox.addEventListener('click', openFileDialog);
+        els.fileInput.addEventListener('change', async event => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          try {
+            const names = await loadListFromFile(file);
+            setData(names, `Źródło: ${file.name} (wczytane ręcznie)`);
+          } catch (error) {
+            console.error(error);
+            showToast('Nie udało się wczytać wskazanego pliku');
+          }
+        });
+
+        els.closeModal.addEventListener('click', closeModal);
+        els.modal.addEventListener('click', event => {
+          if (event.target && event.target.dataset.close === 'true') closeModal();
+        });
+        els.downloadSetButton.addEventListener('click', downloadCurrentSet);
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && els.modal.classList.contains('open')) closeModal();
+        });
+
+        try {
+          const names = await loadListFromFetch();
+          setData(names, 'Źródło: lista.txt z repozytorium');
+        } catch (error) {
+          console.warn('Automatyczne wczytanie lista.txt nie powiodło się:', error);
+          els.counter.textContent = 'Nie wczytano listy';
+          els.sourceStatus.textContent = 'Brak lista.txt w repozytorium — dodaj plik obok index.html';
+          els.loadBox.classList.remove('hidden');
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
